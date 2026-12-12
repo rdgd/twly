@@ -12,7 +12,6 @@ const binaries = require('binary-extensions');
 const constants = require('./constants');
 const Message = require('./message');
 const Report = require('./report.js');
-const defaults = require('./defaults');
 const isCli = require.main === module;
 const cli = isCli ? require('commander') : null;
 
@@ -184,6 +183,7 @@ function compare (docs, config, state) {
         // msgInd is a way to point to a "message" related to a hash, which is faster than iterating over all messages looking for a hash
         fullDocHashes.get(docHash).msgInd = messages.length;
         messages.push(new Message([docs[i].filePath, docs[fullDocHashes.get(docHash).docInd].filePath], constants.IDENTICAL_FILE, docHash));
+        state.numFileDupes++; // the file this one duplicates
       }
       state.dupedLines += numLines(docs[i].content);
       state.numFileDupes++;
@@ -228,10 +228,7 @@ function compare (docs, config, state) {
         }
 
         let dupeBlockMsgIndexes = interFileDupeMsgIndexesByHash(blockHash, messages);
-        let dupeFileMsgInd = messageIndexByFiles(matchedDocFilePaths, messages);
-
         let firstTimeBlockHasMatched = dupeBlockMsgIndexes.length === 0;
-        let firstTimeFilesHaveMatchingBlock = dupeFileMsgInd === -1;
 
         if (firstTimeBlockHasMatched) {
           messages.push(new Message(matchedDocFilePaths.concat(currentDoc), constants.INTER_FILE_DUPLICATE, blockHash, block));
@@ -252,7 +249,6 @@ function compare (docs, config, state) {
 }
 
 function report (messages, config, state) {
-  state.numFileDupes = state.numFileDupes === 0 ? state.numFileDupes : (state.numFileDupes + 1);
   let r = new Report(state, messages, config.threshold);
 
   config.logLevel === 'REPORT' && r.log(config.exitOnFailure);
@@ -310,20 +306,6 @@ function interFileDupeMsgIndexesByHash (hash, msgs) {
   return dupeInd;
 }
 
-function messageIndexByFiles (files, msgs) {
-  let ind = -1;
-
-  for (let m = 0; m < msgs.length; m++) {
-    let hasAllFiles = msgs[m].docs.length === files.length && files.every((file) => msgs[m].docs.includes(file));
-    if (hasAllFiles) {
-      ind = m;
-      break;
-    }
-  }
-
-  return ind;
-}
-
 function hasMoreNewlinesThan (p, n, eq) {
   let matches = p.match(/\n/g);
   return eq ? (matches && matches.length + 1 >= n) : (matches && matches.length + 1 > n);
@@ -359,7 +341,7 @@ function minify (s) {
 }
 
 function isTextFile (filePath) {
-  return !binaries.includes(filePath.split('.').pop());
+  return !binaries.includes(path.extname(filePath).slice(1).toLowerCase());
 }
 
 module.exports = run;

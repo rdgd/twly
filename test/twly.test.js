@@ -215,3 +215,11 @@ describe('Targets', () => {
     expect(result.status).toBe(1);
   });
 });
+
+test('Counts every file in each group of identical files', () => {
+  return twly({ files: 'test/mocks/identical-groups/*.txt', logLevel: 'TEST' })
+    .then(report => {
+      expect(report.messages.length).toBe(2);
+      expect(report.summary['Duplicate Files']).toBe(5);
+    });
+});

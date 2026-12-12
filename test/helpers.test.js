@@ -1,8 +1,6 @@
 const rewire = require('rewire');
 const twly = rewire('../index');
-const Message = require('../message');
 
-const messageIndexByFiles = twly.__get__('messageIndexByFiles');
 const hasMoreNewlinesThan = twly.__get__('hasMoreNewlinesThan');
 const numLines = twly.__get__('numLines');
 const meetsSizeCriteria = twly.__get__('meetsSizeCriteria');
@@ -12,17 +10,6 @@ const minifyBlocks = twly.__get__('minifyBlocks');
 const removeEmpty = twly.__get__('removeEmpty');
 const minify = twly.__get__('minify');
 const isTextFile = twly.__get__('isTextFile');
-
-function makeMessages () {
-  let file = 'foo.js';
-  let hash = '3858f62230ac3c915f300c664312c63';
-  return [new Message([file], 'some type', hash)];
-}
-
-test('messageIndexByFiles', () => { // Make sure to account for multiple messages with the same files!
-  let msgs = makeMessages();
-  expect(messageIndexByFiles(['foo.js'], msgs)).toEqual(0);
-});
 
 test('hasMoreLinesThan', () => {
   let input = 'foo \n foo \n foo';
@@ -70,8 +57,7 @@ test('minify', () => {
 test('isTextFile', () => {
   expect(isTextFile('foo.png')).toBeFalsy();
   expect(isTextFile('bar.txt')).toBeTruthy();
-});
-
-test('messageIndexByFiles ignores messages for other files', () => {
-  expect(messageIndexByFiles(['bar.js'], makeMessages())).toEqual(-1);
+  expect(isTextFile('PHOTO.PNG')).toBeFalsy();
+  expect(isTextFile('report.odt')).toBeFalsy();
+  expect(isTextFile('Makefile')).toBeTruthy();
 });

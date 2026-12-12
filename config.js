@@ -3,12 +3,18 @@ const path = require('path');
 const defaults = require('./defaults');
 
 function configure (runtimeConf) {
-  // Attempt to read the .trc file, which is the designated name for a twly config file
-  let trc;
-  let configPath = runtimeConf.trc || defaults.trc;
+  // The default .trc is optional, but a config file the user named must exist and parse
+  let explicit = Boolean(runtimeConf.trc);
+  let configPath = path.resolve(process.cwd(), runtimeConf.trc || defaults.trc);
+  let trc = {};
   try {
-    trc = JSON.parse(fs.readFileSync(`${process.cwd()}/${configPath}`, 'utf-8'));
-  } catch (err) { trc = {}; }
+    trc = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+  } catch (err) {
+    if (explicit) {
+      let reason = err.code === 'ENOENT' ? 'file not found' : err.message;
+      throw new Error(`Could not load config file "${configPath}": ${reason}`);
+    }
+  }
 
   if (trc.ignore) { trc.ignore = trc.ignore.map(p => path.join(process.cwd(), p)); }
 

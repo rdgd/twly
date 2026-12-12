@@ -1,0 +1,9 @@
+/* c */
+
+.y {
+  color: blue;
+  margin: 1px;
+  padding: 40px 30px 20px 10px;
+  border: 2px dashed #ffffff;
+  font-family: Georgia, Times, serif;
+}

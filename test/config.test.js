@@ -14,3 +14,16 @@ test('Specifying runtime config without .trc file', () => {
   expect(conf.logLevel).toEqual('ERROR');
   expect(conf.minLines).toEqual(4);
 });
+
+test('Specifying an absolute path to a .trc file', () => {
+  let conf = configure({ trc: path.resolve('test/test.trc') });
+  expect(conf.threshold).toEqual(99.27);
+});
+
+test('Specifying a .trc file that does not exist', () => {
+  expect(() => configure({ trc: 'test/missing.trc' })).toThrow('file not found');
+});
+
+test('Specifying a .trc file that is not valid JSON', () => {
+  expect(() => configure({ trc: 'test/mocks/css/foo.css' })).toThrow('Could not load config file');
+});

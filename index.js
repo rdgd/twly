@@ -43,14 +43,22 @@ function initCli () {
   if (cli.chars) { runtimeConf.minChars = Number(cli.chars); }
   if (cli.trc) { runtimeConf.trc = cli.trc; }
 
-  run(runtimeConf);
+  run(runtimeConf).catch(err => {
+    console.error(chalk.red(err.message));
+    process.exitCode = 1;
+  });
 }
 
 // TODO: If config.files is an array, then we want to iterate over that array and do a run for each. Targets is better name, though.
 // This application has 3 basic stages: (1) read files, (2) compare their contents, and (3) report TWLY's findings.
 function run (runtimeConf = {}) {
   const state = require('./state')();
-  const config = (require('./config'))(runtimeConf);
+  let config;
+  try {
+    config = (require('./config'))(runtimeConf);
+  } catch (err) {
+    return Promise.reject(err);
+  }
   return read(config.files, config, state)
     .then(docs => compare(docs, config, state))
     .then(messages => report(messages, config, state));
@@ -187,7 +195,9 @@ function combineMessages (messages) {
   messages.forEach((m) => {
     let matchedInd = -1;
     for (var i = 0; i < combinedMessages.length; i++) {
-      if (combinedMessages[i].type !== constants.INTRA_FILE_DUPLICATE && new Set(m.docs.concat(combinedMessages[i].docs)).size === m.docs.length) {
+      let c = combinedMessages[i];
+      let sameFiles = c.docs.length === m.docs.length && c.docs.every(d => m.docs.includes(d));
+      if (c.type !== constants.INTRA_FILE_DUPLICATE && c.type === m.type && sameFiles) {
         matchedInd = i; break;
       }
     }

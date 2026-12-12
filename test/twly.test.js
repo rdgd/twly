@@ -94,3 +94,25 @@ test('CLI prints its version', () => {
   expect(result.status).toBe(0);
   expect(result.stdout.trim()).toBe(require('../package.json').version);
 });
+
+test('Keeps blocks shared by different sets of files in separate messages', () => {
+  return twly({ files: 'test/mocks/overlap/*.css', logLevel: 'TEST' })
+    .then(report => {
+      let messages = report.messages.map(normalize);
+      expect(messages.length).toBe(2);
+      let twoFiles = messages.find(m => !m.includes('c.css'));
+      let threeFiles = messages.find(m => m.includes('c.css'));
+      expect(twoFiles).toContain('.x {');
+      expect(twoFiles).not.toContain('.y {');
+      expect(threeFiles).toContain('a.css');
+      expect(threeFiles).toContain('b.css');
+      expect(threeFiles).toContain('.y {');
+    });
+});
+
+test('CLI reports a missing config file', () => {
+  const { spawnSync } = require('child_process');
+  const result = spawnSync(process.execPath, [require.resolve('../index'), '-b', '-t', 'test/missing.trc', 'test/mocks/css/foo.css'], { encoding: 'utf8' });
+  expect(result.status).toBe(1);
+  expect(stripAnsi(result.stderr)).toContain('file not found');
+});

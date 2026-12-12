@@ -1,6 +1,6 @@
 {
   "name": "twly",
-  "version": "4.0.4",
+  "version": "5.0.0",
   "description": "Wanna get DRY?",
   "main": "index.js",
   "bin": {
@@ -43,5 +43,8 @@
     "test-exclude": {
       "minimatch": "^11.0.12"
     }
+  },
+  "engines": {
+    "node": "20 || >=22"
   }
 }

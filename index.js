@@ -6,6 +6,7 @@ const fs = require('fs');
 const chalk = require('chalk');
 const { glob, escape } = require('glob');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const binaries = require('binary-extensions');
 
 const constants = require('./constants');
@@ -26,6 +27,7 @@ function initCli () {
     .option('-l, --lines [integer]', 'Minimum number of lines a block must have to be compared')
     .option('-t, --trc [string]', 'Path to TWLY config file')
     .option('-T, --threshold [integer or floating point]', 'Specify the point at which you would like Towelie to fail')
+    .option('--no-gitignore', 'Also analyze files ignored by git')
     .parse(process.argv);
   // -t used to set the threshold; catch old usage instead of silently treating the number as a config path
   if (typeof cli.trc === 'string' && /^\d+(\.\d+)?$/.test(cli.trc)) {
@@ -41,6 +43,7 @@ function initCli () {
   if (cli.threshold) { runtimeConf.threshold = Number(cli.threshold); }
   if (cli.lines) { runtimeConf.minLines = Number(cli.lines); }
   if (cli.chars) { runtimeConf.minChars = Number(cli.chars); }
+  if (cli.gitignore === false) { runtimeConf.gitignore = false; }
   if (cli.trc) { runtimeConf.trc = cli.trc; }
 
   run(runtimeConf).catch(err => {
@@ -71,6 +74,7 @@ function read (pathsToRead, config, state) {
     return fs.existsSync(abs) ? escape(abs) : abs;
   });
   return glob(patterns, { ignore: config.ignore, nodir: config.nodir })
+    .then(paths => config.gitignore ? removeGitIgnored(paths) : paths)
     .then(paths => readFiles(paths.sort()))
     .then(docs => {
       docs.forEach(doc => {
@@ -79,6 +83,22 @@ function read (pathsToRead, config, state) {
       });
       return docs;
     });
+}
+
+// Let git decide what is ignored, so nested .gitignore files, .git/info/exclude and global excludes all apply.
+// Outside a git repository, or without git installed, nothing is filtered.
+function removeGitIgnored (filePaths) {
+  const run = (args, input) => spawnSync('git', args, { cwd: process.cwd(), input, encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024 });
+  const top = run(['rev-parse', '--show-toplevel']);
+  if (top.error || top.status !== 0) { return filePaths; }
+  const repoRoot = fs.realpathSync(top.stdout.trim());
+  const inRepo = filePaths.filter(p => !path.relative(repoRoot, fs.realpathSync(p)).startsWith('..'));
+  if (!inRepo.length) { return filePaths; }
+  // check-ignore exits 0 when something is ignored and 1 when nothing is
+  const checked = run(['check-ignore', '--stdin', '-z'], inRepo.join('\0'));
+  if (checked.error || (checked.status !== 0 && checked.status !== 1)) { return filePaths; }
+  const ignored = new Set(checked.stdout.split('\0').filter(Boolean));
+  return filePaths.filter(p => !ignored.has(p));
 }
 
 // Reading every file at once runs out of file descriptors on large codebases, so keep a fixed number in flight

@@ -148,3 +148,36 @@ posixTest('Reads more files than the open file limit allows at once', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+describe('Files ignored by git', () => {
+  const { spawnSync } = require('child_process');
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  let dir;
+
+  beforeAll(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twly-gitignore-'));
+    spawnSync('git', ['init', '-q'], { cwd: dir });
+    fs.mkdirSync(path.join(dir, 'dist'));
+    fs.mkdirSync(path.join(dir, 'sub'));
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'dist/\n');
+    fs.writeFileSync(path.join(dir, 'sub', '.gitignore'), 'secret.css\n');
+    ['dist/built.js', 'kept.js', 'sub/secret.css', 'sub/kept.css'].forEach(f => fs.writeFileSync(path.join(dir, f), `${f}\n`));
+  });
+
+  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const filesAnalyzed = args => {
+    const result = spawnSync(process.execPath, [require.resolve('../index'), '-b', ...args], { cwd: dir, encoding: 'utf8' });
+    return Number(stripAnsi(result.stdout).match(/│ 0\s+│ (\d+)/)[1]);
+  };
+
+  test('are skipped by default, including nested .gitignore files', () => {
+    expect(filesAnalyzed([])).toBe(2);
+  });
+
+  test('are analyzed with --no-gitignore', () => {
+    expect(filesAnalyzed(['--no-gitignore'])).toBe(4);
+  });
+});

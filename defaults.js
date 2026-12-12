@@ -11,6 +11,7 @@ module.exports = {
   logLevel: 'REPORT',
   threshold: 95,
   exitOnFailure: true,
+  gitignore: true,
   minLines: 4,
   minChars: 100,
   trc: '.trc'

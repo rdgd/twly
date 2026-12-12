@@ -26,9 +26,12 @@ twly has some default configuration, which translates into following configurati
     "threshold": 95,
     "ignore": ["node_modules/**/*.*", "bower_components/**/*.*", ".git/**/*.*"],
     "minLines": 4,
-    "minChars": 100
+    "minChars": 100,
+    "gitignore": true
   }
 ```
+
+By default twly skips files that git ignores, using git's own rules, so nested `.gitignore` files count. To analyze them anyway, set `"gitignore": false` in `.trc` or pass `--no-gitignore`. Outside a git repository this does nothing.
 
 twly reads the config file `.trc`. This file should contain a JSON object. For example, below is an example `.trc` file if you wanted to do the following:
 * Ignore the specific files foo.txt and bar.txt as well as all of the content in your node_modules directory

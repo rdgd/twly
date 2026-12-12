@@ -70,3 +70,10 @@ test('Compares score and threshold as numbers', () => {
   return twly({ files: 'test/mocks/css/*.css', logLevel: 'TEST', threshold: '9' })
     .then(report => expect(report.pass).toBe(true));
 });
+
+test('CLI rejects a number passed to -t', () => {
+  const { spawnSync } = require('child_process');
+  const result = spawnSync(process.execPath, [require.resolve('../index'), '-b', '-t', '90', 'test/mocks/css/foo.css'], { encoding: 'utf8' });
+  expect(result.status).toBe(1);
+  expect(stripAnsi(result.stderr)).toContain('use -T 90');
+});

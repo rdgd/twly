@@ -26,6 +26,12 @@ function initCli () {
     .option('-t, --trc [string]', 'Path to TWLY config file')
     .option('-T, --threshold [integer or floating point]', 'Specify the point at which you would like Towelie to fail')
     .parse(process.argv);
+  // -t used to set the threshold; catch old usage instead of silently treating the number as a config path
+  if (typeof cli.trc === 'string' && /^\d+(\.\d+)?$/.test(cli.trc)) {
+    console.error(chalk.red(`-t/--trc takes a path to a config file, not a number. To set the threshold, use -T ${cli.trc}`));
+    process.exitCode = 1;
+    return;
+  }
   // A bare positional argument is treated as the glob
   let glob = cli.args[0] || cli.files;
   let runtimeConf = { files: glob };

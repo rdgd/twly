@@ -129,3 +129,22 @@ test('Lists identical files in the blocks their twin shares with other files', (
       expect(messages.find(m => m.includes('IDENTICAL'))).toBeDefined();
     });
 });
+
+const posixTest = process.platform === 'win32' ? test.skip : test;
+
+posixTest('Reads more files than the open file limit allows at once', () => {
+  const { spawnSync } = require('child_process');
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'twly-emfile-'));
+  try {
+    for (let i = 0; i < 1000; i++) { fs.writeFileSync(path.join(dir, `f${i}.txt`), `line ${i}\n`); }
+    const script = `ulimit -Sn 128 && ulimit -Hn 128 && exec "${process.execPath}" "${require.resolve('../index')}" -b '*.txt'`;
+    const result = spawnSync('sh', ['-c', script], { cwd: dir, encoding: 'utf8' });
+    expect(result.stderr).not.toContain('EMFILE');
+    expect(stripAnsi(result.stdout)).toMatch(/│ 0\s+│ 1000\s/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -71,10 +71,7 @@ function read (pathsToRead, config, state) {
     return fs.existsSync(abs) ? escape(abs) : abs;
   });
   return glob(patterns, { ignore: config.ignore, nodir: config.nodir })
-    .then(paths => Promise.all(paths.sort().map(filePath => fs.promises.readFile(filePath).then(
-      data => ({ content: data.toString(), filePath }),
-      err => { console.log(chalk.red(`Error reading file "${filePath}"`)); throw err; }
-    ))))
+    .then(paths => readFiles(paths.sort()))
     .then(docs => {
       docs.forEach(doc => {
         state.totalFiles++;
@@ -82,6 +79,22 @@ function read (pathsToRead, config, state) {
       });
       return docs;
     });
+}
+
+// Reading every file at once runs out of file descriptors on large codebases, so keep a fixed number in flight
+function readFiles (filePaths, maxOpen = 64) {
+  const docs = new Array(filePaths.length);
+  let next = 0;
+  const worker = () => {
+    if (next >= filePaths.length) { return Promise.resolve(); }
+    const i = next++;
+    return fs.promises.readFile(filePaths[i]).then(
+      data => { docs[i] = { content: data.toString(), filePath: filePaths[i] }; return worker(); },
+      err => { throw new Error(`Error reading file "${filePaths[i]}": ${err.message}`); }
+    );
+  };
+  const workers = Array.from({ length: Math.min(maxOpen, filePaths.length) }, worker);
+  return Promise.all(workers).then(() => docs);
 }
 
 function compare (docs, config, state) {

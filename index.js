@@ -19,6 +19,7 @@ isCli && initCli();
 
 function initCli () {
   cli
+    .version(require('./package.json').version)
     .option('-b, --boring', 'Don\'t show TWLY picture on run')
     .option('-c, --chars [integer]', 'Minimum number of characters a block must have to be compared')
     .option('-f, --files [glob]', 'Files you would like to analyze', '**/*.*')

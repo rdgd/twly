@@ -87,3 +87,10 @@ test('CLI analyzes every file when the shell expands the glob', () => {
   const filesAnalyzed = stripAnsi(result.stdout).match(/│ 0\s+│ (\d+)/)[1];
   expect(Number(filesAnalyzed)).toBe(files.length);
 });
+
+test('CLI prints its version', () => {
+  const { spawnSync } = require('child_process');
+  const result = spawnSync(process.execPath, [require.resolve('../index'), '--version'], { encoding: 'utf8' });
+  expect(result.status).toBe(0);
+  expect(result.stdout.trim()).toBe(require('../package.json').version);
+});

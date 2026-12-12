@@ -1,6 +1,6 @@
 {
   "name": "twly",
-  "version": "5.1.1",
+  "version": "5.2.0",
   "description": "Wanna get DRY?",
   "main": "index.js",
   "bin": {

@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const chalk = require('chalk');
-const glob = require('glob');
+const { glob } = require('glob');
 const path = require('path');
 const binaries = require('binary-extensions');
 
@@ -57,22 +57,19 @@ function run (runtimeConf = {}) {
 }
 
 function read (pathsToRead, config, state) {
-  return new Promise((resolve, reject) => {
-    glob(path.join(process.cwd(), pathsToRead), config, (err, paths) => {
-      if (err) { return reject(err); }
-
-      Promise.all(paths.map(filePath => fs.promises.readFile(filePath).then(
-        data => ({ content: data.toString(), filePath }),
-        err => { console.log(chalk.red(`Error reading file "${filePath}"`)); throw err; }
-      ))).then(docs => {
-        docs.forEach(doc => {
-          state.totalFiles++;
-          state.totalLines += numLines(doc.content);
-        });
-        resolve(docs);
-      }, reject);
+  const pattern = path.join(process.cwd(), pathsToRead);
+  return glob(pattern, { ignore: config.ignore, nodir: config.nodir })
+    .then(paths => Promise.all(paths.sort().map(filePath => fs.promises.readFile(filePath).then(
+      data => ({ content: data.toString(), filePath }),
+      err => { console.log(chalk.red(`Error reading file "${filePath}"`)); throw err; }
+    ))))
+    .then(docs => {
+      docs.forEach(doc => {
+        state.totalFiles++;
+        state.totalLines += numLines(doc.content);
+      });
+      return docs;
     });
-  });
 }
 
 function compare (docs, config, state) {

@@ -26,15 +26,15 @@ function initCli () {
     .option('-t, --trc [string]', 'Path to TWLY config file')
     .option('-T, --threshold [integer or floating point]', 'Specify the point at which you would like Towelie to fail')
     .parse(process.argv);
-  // Length of three indicates only one arg passed, which we assume is a glob
-  let glob = process.argv.length === 3 ? process.argv[2] : cli.files;
+  // A bare positional argument is treated as the glob
+  let glob = cli.args[0] || cli.files;
   let runtimeConf = { files: glob };
 
   if (!cli.boring) { console.log(chalk.green(require('./assets/towelie'))); }
   // CLI arguments take precedence over config file, since they are "closer" to runtime
-  if (cli.threshold) { runtimeConf.threshold = cli.threshold; }
-  if (cli.lines) { runtimeConf.minLines = cli.lines; }
-  if (cli.chars) { runtimeConf.minChars = cli.chars; }
+  if (cli.threshold) { runtimeConf.threshold = Number(cli.threshold); }
+  if (cli.lines) { runtimeConf.minLines = Number(cli.lines); }
+  if (cli.chars) { runtimeConf.minChars = Number(cli.chars); }
   if (cli.trc) { runtimeConf.trc = cli.trc; }
 
   run(runtimeConf);
@@ -43,30 +43,28 @@ function initCli () {
 // TODO: If config.files is an array, then we want to iterate over that array and do a run for each. Targets is better name, though.
 // This application has 3 basic stages: (1) read files, (2) compare their contents, and (3) report TWLY's findings.
 function run (runtimeConf = {}) {
-  let state = require('./state');
+  const state = require('./state')();
   const config = (require('./config'))(runtimeConf);
   return read(config.files, config, state)
     .then(docs => compare(docs, config, state))
-    .then(messages => report(messages, config, state))
-    .catch(err => { throw err; });
+    .then(messages => report(messages, config, state));
 }
 
 function read (pathsToRead, config, state) {
   return new Promise((resolve, reject) => {
-    let docs = [];
-
     glob(path.join(process.cwd(), pathsToRead), config, (err, paths) => {
-      paths.forEach((filePath, i) => {
-        fs.readFile(filePath, (err, data) => {
-          if (err) { console.log(chalk.red(`Error reading file "${filePath}"`)); throw err; }
+      if (err) { return reject(err); }
 
-          let content = data.toString();
+      Promise.all(paths.map(filePath => fs.promises.readFile(filePath).then(
+        data => ({ content: data.toString(), filePath }),
+        err => { console.log(chalk.red(`Error reading file "${filePath}"`)); throw err; }
+      ))).then(docs => {
+        docs.forEach(doc => {
           state.totalFiles++;
-          state.totalLines += numLines(content);
-          docs.push({ content, filePath });
-          if (docs.length === paths.length) { resolve(docs); }
+          state.totalLines += numLines(doc.content);
         });
-      });
+        resolve(docs);
+      }, reject);
     });
   });
 }
@@ -135,6 +133,7 @@ function compare (docs, config, state) {
         if (!isIntraFileDupe) {
           docIndexes.push(fullDocHashes.get(docHash).docInd);
         } else { // TODO: Add count for number of times repeated in the same file
+          state.numBlockDupesInFile++;
           let di = intraFileDupeInd(currentDoc, messages);
           if (di === -1) {
             messages.push(new Message([currentDoc], constants.INTRA_FILE_DUPLICATE, blockHash, block));
@@ -220,7 +219,7 @@ function messageIndexByFiles (files, msgs) {
   let ind = -1;
 
   for (let m = 0; m < msgs.length; m++) {
-    let hasAllFiles = msgs[m].docs.length === files.length && files.filter((file) => msgs[m].docs.includes(file));
+    let hasAllFiles = msgs[m].docs.length === files.length && files.every((file) => msgs[m].docs.includes(file));
     if (hasAllFiles) {
       ind = m;
       break;

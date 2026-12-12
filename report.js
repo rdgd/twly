@@ -3,11 +3,12 @@ require('console.table');
 
 class Report {
   constructor (state = {}, messages = [], threshold = 100) {
-    this.score = (100 - ((state.dupedLines / state.totalLines) *  100)).toFixed(2);
+    let dupedRatio = state.totalLines ? state.dupedLines / state.totalLines : 0;
+    this.score = (100 - (dupedRatio * 100)).toFixed(2);
     this.messages = this.buildMessages(messages);
     this.threshold = threshold;
     this.summary = this.summarize(state);
-    this.pass = this.score >= threshold;
+    this.pass = Number(this.score) >= Number(threshold);
   }
 
   buildMessages (messages) {

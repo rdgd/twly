@@ -27,9 +27,9 @@ class Message  {
       msg += `${chalk.yellow(this.docs[0])} and ${chalk.yellow(this.docs[1])} `;
     } else {
       this.docs.forEach((doc, i) => {
-        let lastDoc = i === (this.docs.length + 1);
+        let lastDoc = this.docs.length > 1 && i === (this.docs.length - 1);
         let docName = chalk.yellow(this.docs[i]);
-        lastDoc ? msg += `and ${docName}` : msg += `${docName}, `;
+        lastDoc ? msg += `and ${docName} ` : msg += `${docName}, `;
       });
     }
 

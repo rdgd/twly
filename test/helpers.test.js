@@ -1,5 +1,5 @@
 const rewire = require('rewire');
-const twly = rewire('./index');
+const twly = rewire('../index');
 const Message = require('../message');
 
 const messageIndexByFiles = twly.__get__('messageIndexByFiles');
@@ -70,4 +70,8 @@ test('minify', () => {
 test('isTextFile', () => {
   expect(isTextFile('foo.png')).toBeFalsy();
   expect(isTextFile('bar.txt')).toBeTruthy();
+});
+
+test('messageIndexByFiles ignores messages for other files', () => {
+  expect(messageIndexByFiles(['bar.js'], makeMessages())).toEqual(-1);
 });

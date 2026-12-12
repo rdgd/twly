@@ -52,3 +52,21 @@ test('Detects files with multiple duplicates of different blocks', () => {
     });
 });
 
+test('Does not carry state over between runs', () => {
+  const opts = { files: 'test/mocks/css/foo.css', logLevel: 'TEST' };
+  return twly(opts)
+    .then(first => twly(opts).then(second => expect(second.summary).toEqual(first.summary)));
+});
+
+test('Resolves with an empty report when the glob matches nothing', () => {
+  return twly({ files: 'test/mocks/nothing-here/*.zzz', logLevel: 'TEST' })
+    .then(report => {
+      expect(report.messages).toEqual([]);
+      expect(report.pass).toBe(true);
+    });
+});
+
+test('Compares score and threshold as numbers', () => {
+  return twly({ files: 'test/mocks/css/*.css', logLevel: 'TEST', threshold: '9' })
+    .then(report => expect(report.pass).toBe(true));
+});

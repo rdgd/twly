@@ -181,3 +181,37 @@ describe('Files ignored by git', () => {
     expect(filesAnalyzed(['--no-gitignore'])).toBe(4);
   });
 });
+
+describe('Targets', () => {
+  test('each target from the config file gets its own report and settings', () => {
+    return twly({ trc: 'test/targets.trc', logLevel: 'TEST' })
+      .then(reports => {
+        expect(reports.length).toBe(2);
+        expect(reports[0].summary['Files Analyzed']).toBe(6);
+        expect(reports[0].threshold).toBe(50);
+        expect(reports[0].pass).toBe(true);
+        expect(reports[1].summary['Files Analyzed']).toBe(3);
+        expect(reports[1].threshold).toBe(95);
+        expect(reports[1].pass).toBe(false);
+      });
+  });
+
+  test('files passed at runtime override targets from the config file', () => {
+    return twly({ trc: 'test/targets.trc', files: 'test/mocks/css/foo.css', logLevel: 'TEST' })
+      .then(report => expect(report.summary['Files Analyzed']).toBe(1));
+  });
+
+  test('a target without files is rejected', () => {
+    return expect(twly({ targets: [{ threshold: 50 }], logLevel: 'TEST' })).rejects.toThrow('"files"');
+  });
+
+  test('CLI fails when any --target fails', () => {
+    const { spawnSync } = require('child_process');
+    const result = spawnSync(process.execPath, [require.resolve('../index'), '-b', '--target', 'test/mocks/css/*.css', '--target', 'test/mocks/images/*'], { encoding: 'utf8' });
+    const out = stripAnsi(result.stdout);
+    expect(out).toContain('Target: test/mocks/css/*.css');
+    expect(out).toContain('Target: test/mocks/images/*');
+    expect(out).toContain('1 of 2 targets failed their threshold');
+    expect(result.status).toBe(1);
+  });
+});

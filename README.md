@@ -47,6 +47,19 @@ twly reads the config file `.trc`. This file should contain a JSON object. For e
   }
 ```
 
+To analyze groups of files separately, for example CSS and JavaScript, list them as `targets`. Each entry is a glob or an object with `files` and optional `threshold`, `minLines`, `minChars` and `ignore` overrides. Each target gets its own report, and twly exits with status 1 if any target fails its threshold:
+
+```
+  {
+    "targets": [
+      { "files": "**/*.css", "threshold": 90 },
+      "**/*.js"
+    ]
+  }
+```
+
+On the command line, repeat `--target`: `twly --target '**/*.css' --target '**/*.js'`. Files passed directly, as below or with `-f`, are analyzed as one group and `targets` in `.trc` is ignored.
+
 # Usage
 
 You can use twly by simply running the command `twly`. This will analyze all the files and recurse into subdirectories in your current working directory by default. You can also pass twly a glob pattern... If for example you wanted all javascript files in your current directory and all subdirectories: `twly '**/*.js'`. This will analyze all CSS files in your current working directory `twly '*.css'`.

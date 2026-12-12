@@ -1,0 +1,6 @@
+{
+  "targets": [
+    { "files": "test/mocks/css/*.css", "threshold": 50 },
+    "test/mocks/overlap/*.css"
+  ]
+}

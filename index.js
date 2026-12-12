@@ -23,11 +23,12 @@ function initCli () {
     .version(require('./package.json').version)
     .option('-b, --boring', 'Don\'t show TWLY picture on run')
     .option('-c, --chars [integer]', 'Minimum number of characters a block must have to be compared')
-    .option('-f, --files [glob]', 'Files you would like to analyze', '**/*.*')
+    .option('-f, --files [glob]', 'Files you would like to analyze (default: "**/*.*")')
     .option('-l, --lines [integer]', 'Minimum number of lines a block must have to be compared')
     .option('-t, --trc [string]', 'Path to TWLY config file')
     .option('-T, --threshold [integer or floating point]', 'Specify the point at which you would like Towelie to fail')
     .option('--no-gitignore', 'Also analyze files ignored by git')
+    .option('--target <glob>', 'Analyze a glob as a separate target with its own report; repeat for more targets', (glob, targets) => (targets || []).concat(glob))
     .parse(process.argv);
   // -t used to set the threshold; catch old usage instead of silently treating the number as a config path
   if (typeof cli.trc === 'string' && /^\d+(\.\d+)?$/.test(cli.trc)) {
@@ -35,8 +36,14 @@ function initCli () {
     process.exitCode = 1;
     return;
   }
+  let runtimeConf = {};
   // Positional arguments are globs or, when the shell expanded an unquoted glob, a list of files
-  let runtimeConf = { files: cli.args.length ? cli.args : cli.files };
+  if (cli.args.length) {
+    runtimeConf.files = cli.args;
+  } else if (cli.files) {
+    runtimeConf.files = cli.files;
+  }
+  if (cli.target) { runtimeConf.targets = cli.target; }
 
   if (!cli.boring) { console.log(chalk.green(require('./assets/towelie'))); }
   // CLI arguments take precedence over config file, since they are "closer" to runtime
@@ -52,16 +59,51 @@ function initCli () {
   });
 }
 
-// TODO: If config.files is an array, then we want to iterate over that array and do a run for each. Targets is better name, though.
-// This application has 3 basic stages: (1) read files, (2) compare their contents, and (3) report TWLY's findings.
+// Resolves with a Report, or with an array of Reports (one per target) when targets are configured.
+// Files passed at runtime take precedence over targets from the config file.
 function run (runtimeConf = {}) {
-  const state = require('./state')();
   let config;
   try {
     config = (require('./config'))(runtimeConf);
   } catch (err) {
     return Promise.reject(err);
   }
+  const targets = runtimeConf.targets || (runtimeConf.files === undefined && config.targets);
+  if (!targets) { return runTarget(config); }
+
+  let targetConfigs;
+  try {
+    targetConfigs = [].concat(targets).map(t => makeTargetConfig(config, t));
+  } catch (err) {
+    return Promise.reject(err);
+  }
+  const reports = [];
+  return targetConfigs.reduce((prev, targetConfig) => prev.then(() => {
+    if (config.logLevel === 'REPORT') { console.log(chalk.bold.underline(`Target: ${[].concat(targetConfig.files).join(', ')}`)); }
+    return runTarget(targetConfig).then(r => { reports.push(r); });
+  }), Promise.resolve()).then(() => {
+    if (config.logLevel === 'REPORT') {
+      const failed = reports.filter(r => !r.pass).length;
+      const summary = `${failed} of ${reports.length} targets failed their threshold`;
+      console.log(failed ? chalk.bgRed(summary) : chalk.bgGreen(summary));
+    }
+    return reports;
+  });
+}
+
+function makeTargetConfig (config, target) {
+  const settings = typeof target === 'string' ? { files: target } : target;
+  if (!settings || typeof settings !== 'object' || !settings.files) {
+    throw new Error('Each entry in "targets" must be a glob or an object with a "files" glob');
+  }
+  const targetConfig = Object.assign({}, config, settings, { targets: undefined });
+  if (settings.ignore) { targetConfig.ignore = settings.ignore.map(p => path.join(process.cwd(), p)); }
+  return targetConfig;
+}
+
+// Each target goes through 3 stages: (1) read files, (2) compare their contents, and (3) report TWLY's findings.
+function runTarget (config) {
+  const state = require('./state')();
   return read(config.files, config, state)
     .then(docs => compare(docs, config, state))
     .then(messages => report(messages, config, state));

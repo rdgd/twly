@@ -7,6 +7,7 @@ module.exports = {
     path.join(process.cwd(),'bower_components/**/*.*'),
     path.join(process.cwd(),'.git/**/*.*')
   ],
+  files: '**/*.*',
   nodir: true,
   logLevel: 'REPORT',
   threshold: 95,

@@ -116,3 +116,16 @@ test('CLI reports a missing config file', () => {
   expect(result.status).toBe(1);
   expect(stripAnsi(result.stderr)).toContain('file not found');
 });
+
+test('Lists identical files in the blocks their twin shares with other files', () => {
+  return twly({ files: 'test/mocks/identical/*.css', logLevel: 'TEST' })
+    .then(report => {
+      let messages = report.messages.map(normalize);
+      expect(messages.length).toBe(2);
+      let shared = messages.find(m => m.includes('repeat the following'));
+      expect(shared).toContain('file1.css');
+      expect(shared).toContain('file2.css');
+      expect(shared).toContain('file3.css');
+      expect(messages.find(m => m.includes('IDENTICAL'))).toBeDefined();
+    });
+});

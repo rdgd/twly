@@ -116,12 +116,6 @@ function compare (docs, config, state) {
     }
     // If the file being examined is not a text file, we want to evaluate only it's full signature
     if (!isTextFile(docs[i].filePath)) { continue; }
-    /*
-      If we don't continue here when fullDocMatched, then we will start matching the blocks of files which are pure duplicates
-      However, if we do continue, then if a different file shares a fragment with the current file, we will not realize.
-      The solution might be to not continue here, but skip blocks who have hashes that map files which are perfect duplicates,
-      so check below at match time... a duplicate message will have already been created. Related to: https://github.com/rdgd/twly/issues/4
-    */
 
     let blocks = makeBlockArray(docs[i].content);
     let minifiedBlocks = minifyBlocks(blocks);
@@ -178,6 +172,7 @@ function compare (docs, config, state) {
     }
   }
 
+  addIdenticalFilesToBlockMessages(messages);
   return combineMessages(messages);
 }
 
@@ -190,6 +185,14 @@ function report (messages, config, state) {
 }
 
 // Utility functions used throughout the above code ^^^
+
+// Files identical to an earlier file skip block matching, so list them wherever their twin shares a block with other files
+function addIdenticalFilesToBlockMessages (messages) {
+  messages.filter(m => m.type === constants.IDENTICAL_FILE).forEach(identical => {
+    messages.filter(m => m.type === constants.INTER_FILE_DUPLICATE && m.docs.some(d => identical.docs.includes(d)))
+      .forEach(m => identical.docs.forEach(d => { if (!m.docs.includes(d)) { m.docs.push(d); } }));
+  });
+}
 function combineMessages (messages) {
   let combinedMessages = [];
   messages.forEach((m) => {

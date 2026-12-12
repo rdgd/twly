@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const chalk = require('chalk');
-const { glob } = require('glob');
+const { glob, escape } = require('glob');
 const path = require('path');
 const binaries = require('binary-extensions');
 
@@ -32,9 +32,8 @@ function initCli () {
     process.exitCode = 1;
     return;
   }
-  // A bare positional argument is treated as the glob
-  let glob = cli.args[0] || cli.files;
-  let runtimeConf = { files: glob };
+  // Positional arguments are globs or, when the shell expanded an unquoted glob, a list of files
+  let runtimeConf = { files: cli.args.length ? cli.args : cli.files };
 
   if (!cli.boring) { console.log(chalk.green(require('./assets/towelie'))); }
   // CLI arguments take precedence over config file, since they are "closer" to runtime
@@ -57,8 +56,12 @@ function run (runtimeConf = {}) {
 }
 
 function read (pathsToRead, config, state) {
-  const pattern = path.join(process.cwd(), pathsToRead);
-  return glob(pattern, { ignore: config.ignore, nodir: config.nodir })
+  // Escape names of files that exist, so characters like [ ] in a shell-expanded filename aren't read as glob syntax
+  const patterns = [].concat(pathsToRead).map(p => {
+    const abs = path.resolve(process.cwd(), p);
+    return fs.existsSync(abs) ? escape(abs) : abs;
+  });
+  return glob(patterns, { ignore: config.ignore, nodir: config.nodir })
     .then(paths => Promise.all(paths.sort().map(filePath => fs.promises.readFile(filePath).then(
       data => ({ content: data.toString(), filePath }),
       err => { console.log(chalk.red(`Error reading file "${filePath}"`)); throw err; }

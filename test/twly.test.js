@@ -77,3 +77,13 @@ test('CLI rejects a number passed to -t', () => {
   expect(result.status).toBe(1);
   expect(stripAnsi(result.stderr)).toContain('use -T 90');
 });
+
+test('CLI analyzes every file when the shell expands the glob', () => {
+  const { spawnSync } = require('child_process');
+  const fs = require('fs');
+  const cssDir = 'test/mocks/css';
+  const files = fs.readdirSync(cssDir).filter(f => f.endsWith('.css'));
+  const result = spawnSync(process.execPath, [require.resolve('../index'), '-b', ...files], { cwd: cssDir, encoding: 'utf8' });
+  const filesAnalyzed = stripAnsi(result.stdout).match(/│ 0\s+│ (\d+)/)[1];
+  expect(Number(filesAnalyzed)).toBe(files.length);
+});
